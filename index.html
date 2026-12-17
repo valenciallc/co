@@ -29,7 +29,7 @@ section{background:var(--card);border:1px solid var(--line);border-radius:12px;p
 <div id="big"></div>
 <div class="row"><label>مقاس الورق<select id="size"><option value="t">ملصق حراري 10×15 سم</option><option value="a">A4 ملصقان في الصفحة</option></select></label>
 <label>نسخ لكل باليت<select id="cop"><option>2</option><option>1</option></select></label>
-<button class="go" id="pr">طباعة الملصقات</button><button id="csv">تنزيل لإكسل (CSV)</button><button id="cp">نسخ الأرقام</button></div>
+<button class="go" id="pr">طباعة الملصقات</button><button id="csv">تنزيل ملف إكسل (XLSX)</button><button id="cp">نسخ الأرقام</button></div>
 <div class="row"><span id="msg" role="status"></span><button id="next" hidden></button></div><div id="preview"></div></section>
 <section id="dir" hidden><div class="row"><input id="q" placeholder="ابحث بالكود أو الاسم" style="flex:1"><select id="cat"></select><span id="count"></span></div>
 <div class="scroll"><table><tbody id="rows"></tbody></table></div></section>
@@ -2358,8 +2358,136 @@ function build(){const a=$('size').value=='a',all=codes.flatMap(c=>Array(+$('cop
 $('pg').textContent='@page{size:'+(a?'A4 landscape;margin:8mm':'100mm 150mm;margin:0')+'}';
 const sheets=[];for(let i=0;i<all.length;i+=per){const s=el('div','sheet');s.append(...all.slice(i,i+per).map(c=>label(c.code,c.no)));sheets.push(s)}$('print').replaceChildren(...sheets)}
 $('pr').onclick=()=>{build();const p=prefix();store.set('last:'+p,Math.max(store.get('last:'+p),codes[codes.length-1].no));print();gen()};
-$('csv').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeffرقم الباليت,الفرع,الصنف,السماكة (مم),التسلسل,القياس,العدد,الكمية\n'+codes.map(c=>[c.code,$('br').value,'"'+$('nm').value.replace(/"/g,'""')+'"',$('th').value,c.no,'','',''].join()).join('\n')],{type:'text/csv'}));a.download='pallets.csv';a.click()};
-$('cp').onclick=()=>{const fail=()=>$('msg').textContent='تعذر النسخ، استخدم تنزيل CSV';navigator.clipboard?navigator.clipboard.writeText(codes.map(c=>c.code).join('\n')).then(()=>$('msg').textContent='تم النسخ',fail):fail()};
+function xlsxDl(rows,name){
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const cols=['A','B','C','D','E','F','G'];
+  const widths=[11.74,19.67,19.13,6.35,9.92578125,9.92578125,18.65];
+  const headers=['Palit No','Item Name','Size','Pes','QTY','Line No','Note'];
+  let sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    +'<dimension ref="A1:G'+(rows.length+1)+'"/>'
+    +'<sheetViews><sheetView workbookViewId="0"/></sheetViews>'
+    +'<sheetFormatPr defaultRowHeight="28.45" customHeight="1" defaultColWidth="9.92578125"/>'
+    +'<cols>';
+  widths.forEach((w,i)=>{sheet+='<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';});
+  sheet+='</cols><sheetData>';
+  function row(r,vals,style){
+    sheet+='<row r="'+r+'" ht="28.45" customHeight="1">';
+    vals.forEach((v,i)=>{
+      const ref=cols[i]+r;
+      const st=style;
+      if(v==null||v===''){sheet+='<c r="'+ref+'" s="'+st+'"/>';}
+      else{sheet+='<c r="'+ref+'" s="'+st+'" t="inlineStr"><is><t>'+esc(v)+'</t></is></c>';}
+    });
+    sheet+='</row>';
+  }
+  row(1,headers,1);
+  rows.forEach((v,i)=>row(i+2,v,1));
+  sheet+='</sheetData>'
+    +'<printOptions horizontalCentered="false" verticalCentered="false" gridLines="false" gridLinesSet="true" headings="false"/>'
+    +'<pageMargins left="0.196527777777778" right="0.196527777777778" top="0.461805555555556" bottom="0.461805555555556" header="0.196527777777778" footer="0.196527777777778"/>'
+    +'<pageSetup paperWidth="212mm" paperHeight="299mm" scale="100" fitToWidth="1" fitToHeight="1" pageOrder="downThenOver" orientation="portrait" blackAndWhite="false" draft="false" cellComments="none" firstPageNumber="1" useFirstPageNumber="true" horizontalDpi="300" verticalDpi="300" copies="1"/>'
+    +'<headerFooter differentFirst="false" differentOddEven="false"><oddHeader>&amp;C&amp;&quot;Noto Serif&quot;&amp;12&amp;A</oddHeader><oddFooter>&amp;C&amp;&quot;Noto Serif&quot;&amp;12Page &amp;P</oddFooter></headerFooter>'
+    +'</worksheet>';
+
+  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<fonts count="2">'
+    +'<font><sz val="10"/><name val="Inter"/><family val="2"/></font>'
+    +'<font><b/><sz val="10"/><name val="Inter"/><family val="2"/></font>'
+    +'</fonts>'
+    +'<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
+    +'<borders count="2">'
+    +'<border><left/><right/><top/><bottom/><diagonal/></border>'
+    +'<border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border>'
+    +'</borders>'
+    +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    +'<cellXfs count="3">'
+    +'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+    +'<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+    +'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+    +'</cellXfs>'
+    +'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+    +'</styleSheet>';
+
+  const wb='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    +'<sheets><sheet name="'+esc(name)+'" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  const wbRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+    +'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+    +'</Relationships>';
+  const rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    +'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/extended-properties" Target="docProps/app.xml"/>'
+    +'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+    +'</Relationships>';
+  const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    +'<Default Extension="xml" ContentType="application/xml"/>'
+    +'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    +'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    +'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    +'<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+    +'<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'
+    +'</Types>';
+  const app='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>OpenCode</Application></Properties>';
+  const core='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"></cp:coreProperties>';
+
+  const files={
+    '[Content_Types].xml':ct,
+    '_rels/.rels':rels,
+    'docProps/app.xml':app,
+    'docProps/core.xml':core,
+    'xl/workbook.xml':wb,
+    'xl/_rels/workbook.xml.rels':wbRels,
+    'xl/styles.xml':styles,
+    'xl/worksheets/sheet1.xml':sheet
+  };
+
+  function u8(s){return new TextEncoder().encode(s)}
+  function crc32(buf){
+    let c=~0; for(let i=0;i<buf.length;i++){c^=buf[i]; for(let k=0;k<8;k++)c=(c>>>1)^(0xEDB88320&-(c&1));} return (~c)>>>0;
+  }
+  const entries=Object.keys(files).map(name=>{const data=u8(files[name]); return {name:u8(name),data,crc:crc32(data)};});
+  let localSize=0, centralSize=0;
+  entries.forEach(e=>{localSize+=30+e.name.length+e.data.length; centralSize+=46+e.name.length;});
+  const out=new Uint8Array(localSize+centralSize+22);
+  const v=new DataView(out.buffer); let o=0;
+  const offs=[];
+  entries.forEach(e=>{
+    offs.push(o);
+    v.setUint32(o,0x04034b50,true); v.setUint16(o+4,20,true); v.setUint16(o+6,0,true); v.setUint16(o+8,0,true);
+    v.setUint16(o+10,0,true); v.setUint16(o+12,0,true);
+    v.setUint32(o+14,e.crc,true); v.setUint32(o+18,e.data.length,true); v.setUint32(o+22,e.data.length,true);
+    v.setUint16(o+26,e.name.length,true); v.setUint16(o+28,0,true);
+    out.set(e.name,o+30); out.set(e.data,o+30+e.name.length); o+=30+e.name.length+e.data.length;
+  });
+  const cdStart=o;
+  entries.forEach((e,i)=>{
+    v.setUint32(o,0x02014b50,true); v.setUint16(o+4,20,true); v.setUint16(o+6,20,true); v.setUint16(o+8,0,true); v.setUint16(o+10,0,true);
+    v.setUint16(o+12,0,true); v.setUint16(o+14,0,true);
+    v.setUint32(o+16,e.crc,true); v.setUint32(o+20,e.data.length,true); v.setUint32(o+24,e.data.length,true);
+    v.setUint16(o+28,e.name.length,true); v.setUint16(o+30,0,true); v.setUint16(o+32,0,true); v.setUint16(o+34,0,true); v.setUint16(o+36,0,true);
+    v.setUint32(o+38,0,true); v.setUint32(o+42,offs[i],true);
+    out.set(e.name,o+46); o+=46+e.name.length;
+  });
+  const cdSize=o-cdStart;
+  v.setUint32(o,0x06054b50,true); v.setUint16(o+4,0,true); v.setUint16(o+6,0,true); v.setUint16(o+8,entries.length,true); v.setUint16(o+10,entries.length,true);
+  v.setUint32(o+12,cdSize,true); v.setUint32(o+16,cdStart,true); v.setUint16(o+20,0,true);
+  const a=el('a'); a.href=URL.createObjectURL(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download=name+'.xlsx'; a.click();
+}
+$('csv').onclick=()=>{
+  const rows=codes.map(c=>[c.code,'','','','','','']);
+  xlsxDl(rows,prefix());
+};
+$('cp').onclick=()=>{const fail=()=>$('msg').textContent='تعذر النسخ، استخدم تنزيل الإكسل';navigator.clipboard?navigator.clipboard.writeText(codes.map(c=>c.code).join('\n')).then(()=>$('msg').textContent='تم النسخ',fail):fail()};
 function tab(t){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t==t));['gen','dir','rule'].forEach(i=>$(i).hidden=i!=t)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 function parse(name){const m=name.match(/(?:^|\s)\d?([A-Z]{2,})(\d{3,})[A-Z]?(?=\s|$)/),cm=name.match(/([\d.]+)(?:\s*\/\s*([\d.]+))?\s*سم/);
