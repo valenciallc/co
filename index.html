@@ -29,7 +29,7 @@ section{background:var(--card);border:1px solid var(--line);border-radius:12px;p
 <div id="big"></div>
 <div class="row"><label>مقاس الورق<select id="size"><option value="t">ملصق حراري 10×15 سم</option><option value="a">A4 ملصقان في الصفحة</option></select></label>
 <label>وحدة الكمية QTY في الشيت<select id="unit"><option value="RM">متر طولي RM</option><option value="M2">متر مربع م²</option><option value="PCS">قطعة (PCS)</option></select></label>
-<label id="partsL" hidden>عدد الأجزاء لكل قطعة<select id="parts"><option value="1">1: قطعة واحدة</option><option value="2">2: نصفان (كل نصف يُعدّ)</option></select></label>
+<label id="partsL" hidden>عدد الأجزاء لكل قطعة<select id="parts"><option value="1">1: قطعة كاملة (كل عدّة = 1)</option><option value="2">2: نصفان (كل نصف = 0.5 قطعة)</option></select></label>
 <label>نسخ لكل باليت<select id="cop"><option>2</option><option>1</option></select></label>
 <button class="go" id="pr">طباعة الملصقات</button><button id="csv">تنزيل ملف إكسل (XLSX)</button><button id="cp">نسخ الأرقام</button></div>
 <div class="row"><span id="msg" role="status"></span><button id="next" hidden></button></div><div id="preview"></div></section>
@@ -2391,7 +2391,7 @@ function xlsxDl(rows,name,unit){unit=unit||'RM';
   row(3,headers,2,24);
   const P=+$('parts').value||1;
   rows.forEach((v,i)=>{const r=i+4,W='VALUE(LEFT(C'+r+',FIND("*",C'+r+')-1))',L='VALUE(MID(C'+r+',FIND("*",C'+r+')+1,99))',
-    calc=unit=='M2'?'D'+r+'*'+W+'*'+L+'/10000':unit=='PCS'?'D'+r+'*'+P:'D'+r+'*'+L+'/100';
+    calc=unit=='M2'?'D'+r+'*'+W+'*'+L+'/10000':unit=='PCS'?'D'+r+'/'+P:'D'+r+'*'+L+'/100';
     v[4]={f:'IF(D'+r+'="","",IFERROR('+calc+',""))'};row(r,v,[1,1,1,1,unit=='PCS'?1:5,1],27.75)});
   row(rows.length+4,['','','','TOTAL',{f:'SUM(E4:E'+(rows.length+3)+')'},''],[0,0,0,2,2,0],28.45);
   sheet+='</sheetData>'
